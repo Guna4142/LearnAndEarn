@@ -1,0 +1,34 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create Android folder
+        run: |
+          flutter create . --project-name learn_and_play --org com.example.learnandplay --platforms=android
+          git checkout -- lib test pubspec.yaml analysis_options.yaml
+          rm -f test/widget_test.dart
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Learn and Play"/' $M
+          sed -i 's#</manifest>#<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries></manifest>#' $M
+          for d in android/app/src/main/res/mipmap-*dpi; do cp assets/icon.png $d/ic_launcher.png; done
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learn-and-play-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
